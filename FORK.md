@@ -1,17 +1,17 @@
-# DeepSeek Harness Linux Desktop — our 0.4.2 refactor
+# DeepSeek Harness Linux Desktop — our 0.4.3 refactor
 
 This branch replaces the earlier thin Electron shell with a fork of the official
 DeepSeek Harness desktop application, ported to Linux.
 
 - Upstream: https://github.com/deepseek-ai/deepseek-harness
-- Upstream commit: `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` (`dsh-v0.2.3-alpha.2`)
-- Upstream desktop version: `0.2.3-alpha.2`
-- Our milestone: `0.4.2-linux`
+- Upstream commit: `841f76d3c51966375ebed9b25512ebce4ac02079` (`dsh-v0.2.3-alpha.3`)
+- Upstream desktop version: `0.2.3-alpha.3`
+- Our milestone: `0.4.3-linux`
 
 ## What is included
 
 - Official Electron 44.11 shell, `dsh-app://app` transport, bundled dsh runtime,
-  Electron-Node Host and primary runtime.
+  Electron-Node Host, primary runtime, and frame-forwarding receivers.
 - Linux x64 build target and `linux-unpacked`, AppImage and deb packaging.
 - Frameless 40px titlebar + three-zone sidebar + dark artwork theme.
 - Frameless dark welcome/login window.
