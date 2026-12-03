@@ -1685,6 +1685,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     open: (row) => { setView({ kind: 'row', name: pkg.name, rowId: row.rowId, ...pkgOrigin }) },
   })
   const updates = updatesNote(mine, state, t)
+  const updateAll = state.updateAll ?? null
+  const updateAllCount = mine.filter(pkg => pkg.update === 'registry' && versionUpdate(state.versions[pkg.name]) !== undefined).length
   const updatePkg = state.update === null ? undefined : state.packages.find(pkg => pkg.name === state.update?.packageName)
   const packageBusy = (pkg: PackageView): boolean => bundleBusy(state, pkg.name)
   const packageCard = (pkg: PackageView): ReactNode => (
@@ -1752,7 +1754,27 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   </div>
                 </div>
                 <div className={css.toolbar} data-plugin-toolbar data-plugin-header-part="toolbar" hidden={!onInstalled}>
-                  {updates === undefined ? null : <span role="status" className={updates.hidden ? css.progressAnnouncement : css.updatesNote} data-tone={updates.tone}>{updates.text}</span>}
+                  {updateAll === null
+                    ? (
+                      <>
+                        {updates === undefined ? null : <span role="status" className={updates.hidden ? css.progressAnnouncement : css.updatesNote} data-tone={updates.tone}>{updates.text}</span>}
+                        {loaded && !refreshing && state.update === null && updateAllCount > 0
+                          ? (
+                            <Tooltip label={t('updateAllLabel')} delayMs={500} focusDelayMs={500} side="bottom" portal>
+                              <Button variant="primary" size="sm" className={css.addButton} aria-label={t('updateAllLabel')}
+                                onClick={props.updateAll} icon={<IconDownloadOutlineRegular size={13} />}>
+                                <span className={css.toolbarLabel}>{t('updateAll', { count: String(updateAllCount) })}</span>
+                              </Button>
+                            </Tooltip>
+                          )
+                          : null}
+                      </>
+                    )
+                    : (
+                      <span role="status" className={css.updatesNote}>
+                        {t('updateAllRunning', { current: String(updateAll.current), total: String(updateAll.total), name: updateAll.packageName ?? '' })}
+                      </span>
+                    )}
                   <Tooltip label={t('refresh')} delayMs={500} focusDelayMs={500} side="bottom" portal disabled={!loaded || refreshing}>
                     <Button variant="outline" size="sm" className={css.addButton} aria-label={t('refresh')} aria-busy={refreshing}
                       disabled={!loaded || refreshing} onClick={props.refresh}

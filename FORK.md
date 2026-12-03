@@ -20,6 +20,9 @@ DeepSeek Harness desktop application, ported to Linux.
   `~/.config/DeepSeek Harness/desktop-settings.json`.
 - Desktop settings window with colors, labels, background preset and
   login autostart toggle (XDG `~/.config/autostart/deepseek-harness.desktop`).
+- Plugin manager toolbar has a one-click "update all" button for every
+  registry plugin whose version check offers a newer one; a failed update
+  keeps its own retry dialog and frees the toolbar.
 - Platform (usage / top-up) overlay keeps its return bar below the Linux
   40px titlebar (`html[data-dsh-desktop-titlebar]` mark + overlay padding).
 - Linux packages use `asar: false` because the Desktop Host is spawned as a

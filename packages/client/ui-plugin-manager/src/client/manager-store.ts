@@ -404,6 +404,15 @@ export function failedChange(change: PluginUpdateResult['result']): boolean {
   return change.application === 'failed' || change.application === 'cancelled'
 }
 
+/** A one-click batch update: which of the queue's checks runs now, and of how many. */
+export interface UpdateAllState {
+  /** The 1-based position of the package updating now. */
+  readonly current: number
+  readonly total: number
+  /** The package updating now, or `null` in the moment before its dialog opens. */
+  readonly packageName: string | null
+}
+
 /** What the tab renders. */
 export interface PluginManagerState {
   /** `unavailable` when the Host runs without a managed profile; `error` keeps the last packages. */
@@ -433,6 +442,8 @@ export interface PluginManagerState {
   /** Version checks by package name; a package never checked has no entry. */
   readonly versions: Readonly<Record<string, VersionCheck>>
   readonly update: UpdateState | null
+  /** The running one-click batch update; `null` while no batch runs. */
+  readonly updateAll: UpdateAllState | null
 }
 
 /** The registration-side face the tab's slot entry injects. */
@@ -501,6 +512,8 @@ export interface PluginManagerFace {
   setEnabled: (packageName: string, enabled: boolean) => void
   /** Remove an installed package and install the host's catalog version, selected as the package was. */
   update: (packageName: string) => void
+  /** Update every registry package whose finished version check offers a newer one, one after another. */
+  updateAll: () => void
   /** Ask before removing a package from the profile. */
   uninstall: (packageName: string) => void
   confirm: () => void
@@ -725,7 +738,7 @@ export class PluginManagerController {
     this.details = new BundleDetailController(ctx, () => document.baseURI)
     this.store = createSnapshotStore<PluginManagerState>({
       status: 'idle', refreshStatus: 'idle', refreshProgress: null, packages: [], busy: [], notice: null,
-      install: IDLE_INSTALL, confirm: null, highlight: null, versions: {}, update: null,
+      install: IDLE_INSTALL, confirm: null, highlight: null, versions: {}, update: null, updateAll: null,
     })
   }
 
@@ -878,6 +891,7 @@ export class PluginManagerController {
           this.openCatalogInstall(pkg, target, pkg.enabled)
         })
       },
+      updateAll: () => { void this.runUpdateAll() },
       uninstall: (packageName) => {
         this.pendingConfirm = () => this.run(packageName, { packageName, action: 'uninstall' }, async () => {
           this.ctx.get('productAnalytics')?.track('confirm_uninstall_plugin', { plugin_name: packageName })
@@ -1012,6 +1026,46 @@ export class PluginManagerController {
     this.patch({ update: { ...current, phase: 'done', ...answer.ok ? { result: answer.value } : { lost: answer.error.message } } })
     await this.load()
     if (source.kind === 'registry') await this.checkVersions(update.packageName)
+  }
+
+  /**
+   * Update every registry package whose finished version check offers a newer one, one after another, reusing the
+   * single-update dialog for each. A failed or lost update stops the batch and keeps that dialog, so the standard
+   * retry actions apply; the batch also stops when the person opens another update dialog meanwhile.
+   */
+  private async runUpdateAll(): Promise<void> {
+    const snapshot = this.getSnapshot()
+    if (this.disposed || snapshot.update !== null || snapshot.updateAll !== null) return
+    const queue = snapshot.packages
+      .filter(pkg => pkg.update === 'registry')
+      .flatMap(pkg => {
+        const check = snapshot.versions[pkg.name]
+        const to = check?.phase === 'done' && check.list.status === 'listed' ? updateCandidate(check.list)?.version : undefined
+        return to === undefined ? [] : [{ name: pkg.name, to }]
+      })
+    if (queue.length === 0) return
+    this.patch({ updateAll: { current: 0, total: queue.length, packageName: null } })
+    for (const [index, item] of queue.entries()) {
+      if (this.disposed) return
+      this.patch({ updateAll: { current: index + 1, total: queue.length, packageName: item.name } })
+      const check = this.getSnapshot().versions[item.name]
+      const list = check?.phase === 'done' && check.list.status === 'listed' ? check.list : undefined
+      const to = list === undefined ? undefined : updateCandidate(list)?.version
+      // An earlier update of the batch replaced this version, or the list moved on: the stale target is done.
+      if (list === undefined || to === undefined || to !== item.to) continue
+      if (this.getSnapshot().update !== null) return
+      this.openUpdateDialog(item.name, list.installed, to, { kind: 'registry', registry: list.registry })
+      await this.runUpdate()
+      const update = this.getSnapshot().update
+      if (update === null || update.phase !== 'done' || update.result === null || update.lost !== undefined
+        || failedChange(update.result.result)) {
+        // The failed update keeps its dialog with the standard retry actions; the batch leaves the toolbar free.
+        this.patch({ updateAll: null })
+        return
+      }
+      this.patch({ update: null })
+    }
+    this.patch({ updateAll: null })
   }
 
   /**

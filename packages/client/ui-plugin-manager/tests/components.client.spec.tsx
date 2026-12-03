@@ -89,6 +89,7 @@ const READY: PluginManagerState = {
   install: IDLE_INSTALL,
   versions: {},
   update: null,
+  updateAll: null,
   confirm: null,
   highlight: null,
 }
@@ -131,6 +132,7 @@ function renderTab(
     editInstallSpec: vi.fn(),
     runInstall: vi.fn(),
     update: vi.fn(),
+    updateAll: vi.fn(),
     cancelInstall: vi.fn(),
     reconcileInstall: vi.fn(),
     toggleInstallDetails: vi.fn(),
